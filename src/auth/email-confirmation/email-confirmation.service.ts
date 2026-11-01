@@ -1,0 +1,119 @@
+import {
+  BadRequestException,
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma.service';
+import { MailService } from '../../mail/mail.service';
+import { UserService } from '../../user/user.service';
+import { AuthService } from '../auth.service';
+import { EmailConfirmationDto } from './dto/email-confirmation.dto';
+import { TokenType } from '@prisma/client';
+import { Request } from 'express';
+import { v4 as uuidv4 } from 'uuid';
+
+@Injectable()
+export class EmailConfirmationService {
+  public constructor(
+    private readonly prismaService: PrismaService,
+    private readonly mailService: MailService,
+    private readonly userService: UserService,
+    @Inject(forwardRef(() => AuthService))
+    private readonly authService: AuthService,
+  ) {}
+
+  //Подтверждение почты=======================================================
+  public async newVerification(req: Request, dto: EmailConfirmationDto) {
+    const existingToken = await this.prismaService.token.findUnique({
+      where: {
+        token: dto.token,
+        type: TokenType.VERIFICATION,
+      },
+    });
+
+    if (!existingToken) {
+      return new NotFoundException('Токен подтверждения не найден!');
+    }
+
+    const hasExpired = new Date(existingToken.expiresIn) < new Date();
+
+    if (hasExpired) {
+      return new BadRequestException(
+        'Токен подтверждения истек! Запросите новый токен для подтверждения.',
+      );
+    }
+
+    const existingUser = await this.userService.getByEmail(existingToken.email);
+
+    if (!existingUser) {
+      return new NotFoundException(
+        'Пользователь не найден! Проверьте введенный email.',
+      );
+    }
+
+    await this.prismaService.user.update({
+      where: {
+        id: existingUser.id,
+      },
+      data: {
+        isVerified: true,
+      },
+    });
+
+    await this.prismaService.token.delete({
+      where: {
+        id: existingToken.id,
+        type: TokenType.VERIFICATION,
+      },
+    });
+
+    return this.authService.saveSession(req, existingUser);
+  }
+
+  //Отправка письма на почту=====================================================
+  public async sendVerificationToken(email: string) {
+    const verificationToken = await this.generateVerificationToken(email);
+
+    await this.mailService.sendConfirmationEmail(
+      verificationToken.email,
+      verificationToken.token,
+    );
+
+    return true;
+  }
+
+  //Генерация токена============================================================
+  private async generateVerificationToken(email: string) {
+    const token = uuidv4();
+    const expiresIn = new Date(new Date(new Date().getTime() + 3600 * 1000));
+
+    const existingToken = await this.prismaService.token.findFirst({
+      where: {
+        email,
+        type: TokenType.VERIFICATION,
+      },
+    });
+
+    if (existingToken) {
+      await this.prismaService.token.delete({
+        where: {
+          id: existingToken.id,
+          type: TokenType.VERIFICATION,
+        },
+      });
+    }
+
+    const verificationToken = await this.prismaService.token.create({
+      data: {
+        email,
+        token,
+        expiresIn,
+        type: TokenType.VERIFICATION,
+      },
+    });
+
+    return verificationToken;
+  }
+}
