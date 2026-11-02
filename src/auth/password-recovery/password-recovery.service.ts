@@ -25,7 +25,7 @@ export class PasswordRecoveryService {
     const existingUser = await this.userService.getByEmail(dto.email);
 
     if (!existingUser) {
-      return new NotFoundException(
+      throw new NotFoundException(
         'Пользователь не найден! Проверьте введенный email.',
       );
     }
@@ -54,7 +54,7 @@ export class PasswordRecoveryService {
     });
 
     if (!existingToken) {
-      return new NotFoundException(
+      throw new NotFoundException(
         'Токен не найден! Проверьте введенные данные или запросите новый токен.',
       );
     }
@@ -62,7 +62,7 @@ export class PasswordRecoveryService {
     const hasExpired = new Date(existingToken.expiresIn) < new Date();
 
     if (hasExpired) {
-      return new BadRequestException(
+      throw new BadRequestException(
         'Токен сброса пароля истек! Запросите новый токен для подтверждения сброса пароля.',
       );
     }
@@ -70,7 +70,7 @@ export class PasswordRecoveryService {
     const existingUser = await this.userService.getByEmail(existingToken.email);
 
     if (!existingUser) {
-      return new NotFoundException(
+      throw new NotFoundException(
         'Пользователь не найден! Проверьте введенный email.',
       );
     }

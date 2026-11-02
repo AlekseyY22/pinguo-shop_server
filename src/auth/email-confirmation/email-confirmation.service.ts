@@ -34,13 +34,13 @@ export class EmailConfirmationService {
     });
 
     if (!existingToken) {
-      return new NotFoundException('Токен подтверждения не найден!');
+      throw new NotFoundException('Токен подтверждения не найден!');
     }
 
     const hasExpired = new Date(existingToken.expiresIn) < new Date();
 
     if (hasExpired) {
-      return new BadRequestException(
+      throw new BadRequestException(
         'Токен подтверждения истек! Запросите новый токен для подтверждения.',
       );
     }
@@ -48,7 +48,7 @@ export class EmailConfirmationService {
     const existingUser = await this.userService.getByEmail(existingToken.email);
 
     if (!existingUser) {
-      return new NotFoundException(
+      throw new NotFoundException(
         'Пользователь не найден! Проверьте введенный email.',
       );
     }
@@ -62,7 +62,7 @@ export class EmailConfirmationService {
       },
     });
 
-    await this.prismaService.token.delete({
+    await this.prismaService.token.deleteMany({
       where: {
         id: existingToken.id,
         type: TokenType.VERIFICATION,
@@ -97,7 +97,7 @@ export class EmailConfirmationService {
     });
 
     if (existingToken) {
-      await this.prismaService.token.delete({
+      await this.prismaService.token.deleteMany({
         where: {
           id: existingToken.id,
           type: TokenType.VERIFICATION,

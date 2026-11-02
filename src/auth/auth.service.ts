@@ -33,7 +33,7 @@ export class AuthService {
     const isExistUser = await this.userService.getByEmail(dto.email);
 
     if (isExistUser) {
-      return new ConflictException(
+      throw new ConflictException(
         'Регистрация не удалась! Пользователь с таким email уже существует!',
       );
     }
@@ -103,7 +103,7 @@ export class AuthService {
     const providerInstance = this.providerService.findByService(provider);
 
     if (!providerInstance) {
-      return new NotFoundException(
+      throw new NotFoundException(
         `Провайдер '${provider}' не найден! Проверьте правильность введенных данных.`,
       );
     }

@@ -24,7 +24,7 @@ export const getMailerConfig = async (
   defaults: {
     // Пока вы не подтвердили свой домен в Resend, отправлять можно
     // СТРОГО с системного адреса: onboard@resend.dev
-    from: 'pinguo-shop.email@info-media.by',
+    from: 'pinguo-shop@info-media.by',
     // from: `${configService.getOrThrow<string>('MAIL_LOGIN')}`,
   },
 });

@@ -10,9 +10,13 @@ export class RecaptchaGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
+    //При 2FA не проверяем капчу
+    if (request.body?.code) {
+      return true;
+    }
+
     // Получаем токен (из заголовков или тела запроса — выберите нужное)
-    const token =
-      request.headers['x-recaptcha-token'] || request.body?.recaptchaToken;
+    const token = request.headers['recaptcha'] || request.body?.recaptchaToken;
 
     if (!token) {
       throw new BadRequestException('reCAPTCHA token is missing');

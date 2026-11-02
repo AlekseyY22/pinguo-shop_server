@@ -65,12 +65,6 @@ export class UserService {
       },
     });
 
-    if (!user) {
-      throw new NotFoundException(
-        'Пользователь не найден. Пожалуйста, проверьте введенные данные.',
-      );
-    }
-
     return user;
   }
 
@@ -92,27 +86,33 @@ export class UserService {
         method,
         isVerified,
       },
-      include: {
-        accounts: true,
-        favorites: {
-          include: {
-            subcategory: true,
-          },
-        },
-        orders: true,
-        cartItems: {
-          include: {
-            variant: {
-              include: {
-                product: true,
-              },
-            },
-          },
-        },
-      },
+      // include: {
+      //   accounts: true,
+      //   favorites: {
+      //     include: {
+      //       subcategory: true,
+      //     },
+      //   },
+      //   orders: true,
+      //   cartItems: {
+      //     include: {
+      //       variant: {
+      //         include: {
+      //           product: true,
+      //         },
+      //       },
+      //     },
+      //   },
+      // },
     });
 
-    return user;
+    return {
+      ...user,
+      accounts: [],
+      favorites: [],
+      orders: [],
+      cartItems: [],
+    };
   }
 
   //Обновление пользователя==================================
