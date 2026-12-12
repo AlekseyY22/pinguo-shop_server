@@ -31,7 +31,6 @@ export class AuthController {
 
   //Регистрация======================================================
   @Post('register')
-  //@UseGuards(RecaptchaGuard)
   @HttpCode(HttpStatus.OK)
   public async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);

@@ -143,6 +143,7 @@ export class UserService {
           },
         },
       },
+      select: { id: true },
     });
 
     // 2. Делаем connect или disconnect одной операцией без загрузки всего профиля
@@ -159,6 +160,6 @@ export class UserService {
       },
     });
 
-    return true;
+    return { isFavorite: !favoriteExists };
   }
 }

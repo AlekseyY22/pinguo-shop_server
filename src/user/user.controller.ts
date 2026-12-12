@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { Authorization } from '../auth/decorators/auth.decorator';
-import { Authorized } from '../auth/decorators/authorized.decorator';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from './decorators/user.decorator';
@@ -22,7 +21,7 @@ export class UserController {
   @Authorization({ isOptional: true })
   @HttpCode(HttpStatus.OK)
   @Get('profile')
-  public async getProfile(@Authorized('id') userId: string | null) {
+  public async getProfile(@CurrentUser('id') userId: string | null) {
     if (!userId) {
       return null;
     }
@@ -34,7 +33,7 @@ export class UserController {
   @HttpCode(HttpStatus.OK)
   @Patch('profile')
   public async updateProfile(
-    @Authorized('id') userId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: UpdateUserDto,
   ) {
     return await this.userService.update(userId, dto);

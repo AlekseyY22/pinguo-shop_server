@@ -189,6 +189,8 @@ model Product {
 
    favoritedBy          User[]         @relation("UserFavorites")
 
+   @@index([subcategoryId, id])
+
    @@map("product")
 }
 
@@ -209,6 +211,8 @@ model Variant {
    orderItems           OrderItem[]
 
    cartItems            CartItem[]
+
+   @@index([productId, id])
 
    @@map("variant")
 }
