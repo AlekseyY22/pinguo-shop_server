@@ -99,7 +99,7 @@ export class BaseOAuthService {
     //!!!!для работы с next proxy редирект на клиент
     //return `https://info-media.by/api/auth/oauth/callback/${this.options.name}`;
     // return `${this.BASE_URL}/api/auth/oauth/callback/${this.options.name}`;
-    return `http://localhost:3000/api/auth/oauth/callback/${this.options.name}`;
+    return `https://pinguo-shop-client.vercel.app/api/auth/oauth/callback/${this.options.name}`;
   }
 
   //==================================================================
