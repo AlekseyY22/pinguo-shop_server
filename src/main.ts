@@ -46,7 +46,7 @@ async function bootstrap() {
       proxy: true,
       cookie: {
         domain: isProduction
-          ? '.info-media.by'
+          ? '.pinguo-shop-client.vercel.app'
           : config.get<string>('SESSION_DOMAIN'),
         maxAge: ms(config.getOrThrow<StringValue>('SESSION_MAX_AGE')),
         httpOnly: parseBoolean(config.getOrThrow<string>('SESSION_HTTP_ONLY')),
@@ -68,7 +68,6 @@ async function bootstrap() {
       config.getOrThrow<string>('ALLOWED_ORIGIN'),
     ],
     credentials: true,
-    //// exposedHeaders: ['set-cookie'],
   });
 
   await app.listen(config.getOrThrow<number>('APPLICATION_PORT'));
