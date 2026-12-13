@@ -12,6 +12,7 @@ import { OrderStatus, Prisma } from '@prisma/client';
 import { OrderDto } from './dto/order.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { PaymentStatusDto } from './dto/payment-status.dto';
+import { TelegramService } from '../telegram/telegram.service';
 
 interface YookassaPaymentResponse {
   id: string;
@@ -45,7 +46,7 @@ interface RawVariant {
 export class OrderService {
   constructor(
     private readonly prisma: PrismaService,
-    //private telegramService: TelegramService,
+    private telegramService: TelegramService,
     private readonly mailService: MailService,
   ) {}
 
@@ -250,9 +251,9 @@ export class OrderService {
                 formattedOrder.email,
                 formattedOrder,
               );
-              //   await this.telegramService.sendAdminCancellationNotification(
-              //     formattedOrder,
-              //   );
+              await this.telegramService.sendAdminCancellationNotification(
+                formattedOrder,
+              );
             }
           } catch (notificationError) {
             console.error(
@@ -394,7 +395,7 @@ export class OrderService {
           })),
         };
 
-        //await this.telegramService.sendAdminNotification(formattedOrder);
+        await this.telegramService.sendAdminNotification(formattedOrder);
 
         await this.mailService.sendOrderConfirmation(
           formattedOrder.email,
@@ -610,9 +611,9 @@ export class OrderService {
             formattedCancelledOrder,
           );
 
-          //  await this.telegramService.sendAdminCancellationNotification(
-          //    formattedCancelledOrder,
-          //  );
+          await this.telegramService.sendAdminCancellationNotification(
+            formattedCancelledOrder,
+          );
         }
       } catch (transactionError) {
         console.error(

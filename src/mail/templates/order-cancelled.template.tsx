@@ -32,7 +32,7 @@ export const OrderCancelledTemplate = (order: Order) => {
 
             <Text className="text-[16px] leading-6.5 text-[#333333] mt-4">
               Информируем вас, что ваш заказ №<strong>{orderNumber}</strong> в
-              магазине BeautyPro был отменен.
+              магазине Pinguo-Shop был отменен.
             </Text>
 
             {/* Блок с причинами отмены */}

@@ -5,6 +5,7 @@ import { OrderService } from './order.service';
 import { PrismaService } from '../prisma.service';
 import { FileService } from '../file/file.service';
 import { MailService } from '../mail/mail.service';
+import { TelegramService } from '../telegram/telegram.service';
 
 @Module({
   imports: [UserModule],
@@ -13,7 +14,7 @@ import { MailService } from '../mail/mail.service';
     OrderService,
     PrismaService,
     FileService,
-    //TelegramService,
+    TelegramService,
     MailService,
   ],
 })
