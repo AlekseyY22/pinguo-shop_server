@@ -469,9 +469,6 @@ export class OrderService {
   //Обновление статуса заказа===========================
   async updateStatus(dto: PaymentStatusDto) {
     // 1. Получаем ID заказа из описания платежа ЮKassa
-
-    console.log('1. Входящий вебхук:', JSON.stringify(dto));
-
     let orderId = dto.object?.metadata?.orderId;
 
     if (!orderId && dto.object.description) {
@@ -489,8 +486,6 @@ export class OrderService {
       console.log('❌ Отмена: orderId не найден в metadata запроса');
       return true;
     }
-
-    console.log('2. Извлеченный orderId:', orderId, 'Событие:', dto.event);
 
     // 2. ЮKassa заморозила деньги (двухстадийный платеж) -> Списываем их окончательно
     if (dto.event === 'payment.waiting_for_capture') {
@@ -534,7 +529,6 @@ export class OrderService {
           status: OrderStatus.PAID_AND_WAITING,
         },
       });
-
       return true;
     }
 
