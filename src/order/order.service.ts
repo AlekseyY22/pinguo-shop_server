@@ -132,22 +132,7 @@ export class OrderService {
         paymentMethod: true,
         items: {
           include: {
-            variant: {
-              include: {
-                product: {
-                  select: {
-                    id: true,
-                    title: true,
-                    images: true,
-                  },
-                },
-                properties: {
-                  include: {
-                    attribute: true,
-                  },
-                },
-              },
-            },
+            variant: { include: { product: true } },
           },
         },
       },
@@ -372,7 +357,19 @@ export class OrderService {
           items: {
             include: {
               variant: {
-                include: { product: true },
+                include: {
+                  product: {
+                    select: {
+                      id: true,
+                      title: true,
+                    },
+                  },
+                  properties: {
+                    include: {
+                      attribute: true,
+                    },
+                  },
+                },
               },
             },
           },

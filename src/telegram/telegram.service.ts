@@ -13,6 +13,19 @@ interface IPayment {
   name: string;
 }
 
+interface IAttribute {
+  id: string;
+  name: string;
+}
+
+export interface IVariantProperty {
+  id: string;
+  value: string;
+  variantId: string;
+  attributeId: string;
+  attribute: IAttribute;
+}
+
 interface OrderItem {
   id: string;
   quantity: number;
@@ -20,8 +33,9 @@ interface OrderItem {
   variant?: {
     product?: {
       title: string;
-    };
-  };
+    } | null;
+    properties?: IVariantProperty[];
+  } | null;
 }
 
 interface IOrder {
@@ -73,38 +87,128 @@ export class TelegramService implements OnModuleInit {
     }
   }
 
+  //=================================================
+  private escapeHtml(text?: string | null): string {
+    if (!text) return '';
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  //==========================================================
+  private formatVariantProperties(properties?: IVariantProperty[]): string {
+    if (!Array.isArray(properties) || properties.length === 0) {
+      return '';
+    }
+
+    const formatted = properties
+      .map((prop) => {
+        const attrName = prop.attribute?.name || '';
+        const attrValue = prop.value || '';
+
+        if (attrName && attrValue) {
+          return `${attrName}: ${attrValue}`;
+        }
+        return attrValue;
+      })
+      .filter(Boolean)
+      .join(', ');
+
+    return formatted ? ` (${this.escapeHtml(formatted)})` : '';
+  }
+
   //=======================================================
+  //   public async sendAdminNotification(order: IOrder) {
+  //     if (!this.bot || !this.adminChatId) return;
+
+  //     try {
+  //       const itemsText = order.items
+  //         .map(
+  //           (item) => `▪️ ${item.variant?.product?.title} (${item.quantity} шт.)`,
+  //         )
+  //         .join('\n');
+
+  //       const deliveryName = order.deliveryMethod?.name || 'Не указан';
+  //       const paymentName = order.paymentMethod?.name || 'Не указан';
+
+  //       const message = `🛍 *НОВЫЙ ЗАКАЗ №${order.id}*
+
+  // 👤 *Покупатель:* ${order.firstName} ${order.lastName || ''}
+  // 📞 *Телефон:* ${order.phone}
+  // 📧 *Email:* ${order.email}
+  // 🚚 *Способ доставки:* ${deliveryName}
+  // 📍 *Адрес:* ${order.address || 'Не указан'}
+  // 💳 *Способ оплаты:* ${paymentName}
+  // 💬 *Комментарий:* ${order.comment || 'Нет'}
+
+  // 📦 *Состав заказа:*
+  // ${itemsText}
+
+  // 💰 *Сумма:* ${order.total.toFixed(2)} BYN
+  // ⚙️ *Статус:* ${order.status}`;
+
+  //       await this.bot.telegram.sendMessage(this.adminChatId, message, {
+  //         parse_mode: 'Markdown',
+  //       });
+  //     } catch (error: any) {
+  //       this.logger.error(
+  //         `Ошибка отправки сообщения в Telegram: ${error.message}`,
+  //       );
+  //     }
+  //   }
+
   public async sendAdminNotification(order: IOrder) {
     if (!this.bot || !this.adminChatId) return;
 
     try {
-      const itemsText = order.items
-        .map(
-          (item) => `▪️ ${item.variant?.product?.title} (${item.quantity} шт.)`,
-        )
-        .join('\n');
+      const itemsText = order.items?.length
+        ? order.items
+            .map((item) => {
+              const title = this.escapeHtml(
+                item.variant?.product?.title || 'Товар',
+              );
+              const properties = this.formatVariantProperties(
+                item.variant?.properties,
+              );
 
-      const deliveryName = order.deliveryMethod?.name || 'Не указан';
-      const paymentName = order.paymentMethod?.name || 'Не указан';
+              return `▪️ ${title}${properties} — ${item.quantity} шт.`;
+            })
+            .join('\n')
+        : 'Нет товаров';
 
-      const message = `🛍 *НОВЫЙ ЗАКАЗ №${order.id}*
+      const deliveryName = this.escapeHtml(
+        order.deliveryMethod?.name || 'Не указан',
+      );
+      const paymentName = this.escapeHtml(
+        order.paymentMethod?.name || 'Не указан',
+      );
+      const customerName = this.escapeHtml(
+        `${order.firstName} ${order.lastName || ''}`.trim(),
+      );
+      const phone = this.escapeHtml(order.phone);
+      const email = this.escapeHtml(order.email);
+      const address = this.escapeHtml(order.address || 'Не указан');
+      const comment = this.escapeHtml(order.comment || 'Нет');
+      const status = this.escapeHtml(order.status);
+      const total = Number(order.total || 0).toFixed(2);
 
-👤 *Покупатель:* ${order.firstName} ${order.lastName || ''}
-📞 *Телефон:* ${order.phone}
-📧 *Email:* ${order.email}
-🚚 *Способ доставки:* ${deliveryName}
-📍 *Адрес:* ${order.address || 'Не указан'}
-💳 *Способ оплаты:* ${paymentName}
-💬 *Комментарий:* ${order.comment || 'Нет'}
-
-📦 *Состав заказа:*
-${itemsText}
-
-💰 *Сумма:* ${order.total.toFixed(2)} BYN
-⚙️ *Статус:* ${order.status}`;
+      const message = [
+        `🛍 <b>НОВЫЙ ЗАКАЗ №${order.id}</b>`,
+        `👤 <b>Покупатель:</b> ${customerName}`,
+        `📞 <b>Телефон:</b> ${phone}`,
+        `📧 <b>Email:</b> ${email}`,
+        `🚚 <b>Способ доставки:</b> ${deliveryName}`,
+        `📍 <b>Адрес:</b> ${address}`,
+        `💳 <b>Способ оплаты:</b> ${paymentName}`,
+        `💬 <b>Комментарий:</b> ${comment}`,
+        `📦 <b>Состав заказа:</b>\n${itemsText}`,
+        `💰 <b>Сумма:</b> ${total} BYN`,
+        `⚙️ <b>Статус:</b> ${status}`,
+      ].join('\n');
 
       await this.bot.telegram.sendMessage(this.adminChatId, message, {
-        parse_mode: 'Markdown',
+        parse_mode: 'HTML',
       });
     } catch (error: any) {
       this.logger.error(
@@ -112,7 +216,6 @@ ${itemsText}
       );
     }
   }
-
   //=========================================================
   public async sendAdminCancellationNotification(order: IOrder) {
     if (!this.bot || !this.adminChatId) return;
