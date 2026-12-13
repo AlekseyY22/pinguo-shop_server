@@ -119,20 +119,18 @@ export class AuthService {
 
     let user = account?.userId
       ? await this.userService.getById(account.userId)
-      : null;
+      : await this.userService.getByEmail(profile.email);
 
-    if (user) {
-      return this.saveSession(req, user);
+    if (!user) {
+      user = await this.userService.create(
+        profile.email,
+        '',
+        profile.name,
+        profile.picture,
+        AuthMethod[profile.provider.toUpperCase()],
+        true,
+      );
     }
-
-    user = await this.userService.create(
-      profile.email,
-      '',
-      profile.name,
-      profile.picture,
-      AuthMethod[profile.provider.toUpperCase()],
-      true,
-    );
 
     if (!account) {
       await this.prisma.account.create({
@@ -164,8 +162,9 @@ export class AuthService {
           );
         }
         res.clearCookie(sessionName, {
+          //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
           // Точка перед доменом критически важна, чтобы прокси на Vercel стер куку!
-          domain: isProduction ? '.info-media.by' : undefined,
+          domain: isProduction ? '.pinguo-shop-client.vercel.app' : undefined,
           path: '/',
           httpOnly: true,
           secure: isProduction,
