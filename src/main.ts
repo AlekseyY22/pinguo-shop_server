@@ -3,7 +3,6 @@ import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
-//connect-redis v.7.1.1
 import RedisStore from 'connect-redis';
 import cookieParser from 'cookie-parser';
 import { ValidationPipe } from '@nestjs/common';
@@ -12,8 +11,6 @@ import { ms, StringValue } from './libs/utils/ms.util';
 import { parseBoolean } from './libs/utils/parse-boolean.util';
 
 async function bootstrap() {
-  //const app = await NestFactory.create(AppModule);
-
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // ОБЯЗАТЕЛЬНО ДЛЯ VERCEL / PROXIES
@@ -63,10 +60,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: [
-      //'https://info-media.by',
-      config.getOrThrow<string>('ALLOWED_ORIGIN'),
-    ],
+    origin: [config.getOrThrow<string>('ALLOWED_ORIGIN')],
     credentials: true,
   });
 

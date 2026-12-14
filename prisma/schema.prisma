@@ -57,7 +57,7 @@ model Account {
    createdAt            DateTime    @default(now())   @map("created_at")
    updatedAt            DateTime    @updatedAt        @map("updated_at")
 
-   user                 User?       @relation(fields: [userId], references: [id])
+   user                 User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
    userId               String      @map("user_id")
 
    @@map("account")
@@ -121,6 +121,7 @@ model Order {
    userId               String?                             @map("user_id")
    user                 User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+   @@index([userId])
    @@map("order")
 }
 
@@ -254,6 +255,8 @@ model Review {
    product              Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
    productId            String                              @map("product_id")
 
+   @@unique([userId, productId])
+   @@index([productId])
    @@map("review")
 }
 

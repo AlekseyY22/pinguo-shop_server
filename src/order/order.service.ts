@@ -127,7 +127,9 @@ export class OrderService {
         id: orderId,
       },
       include: {
-        user: true,
+        user: {
+          select: { id: true, email: true, displayName: true, picture: true },
+        },
         deliveryMethod: true,
         paymentMethod: true,
         items: {
@@ -298,11 +300,35 @@ export class OrderService {
         throw new BadRequestException('Способ оплаты недоступен!');
       }
 
-      // Блокируем строки товаров на уровне СУБД и проверяем наличие товара на складе (FOR UPDATE)
+      const groupedItemsMap = new Map<string, number>();
       for (const item of dto.items) {
-        const [variant] = await tx.$queryRaw<RawVariant[]>`
-            SELECT id, price, stock, discount FROM "variant" WHERE id = ${item.variantId} FOR UPDATE
-         `;
+        groupedItemsMap.set(
+          item.variantId,
+          (groupedItemsMap.get(item.variantId) ?? 0) + item.quantity,
+        );
+      }
+
+      const sortedItems = Array.from(groupedItemsMap.entries())
+        .map(([variantId, quantity]) => ({ variantId, quantity }))
+        .sort((a, b) => a.variantId.localeCompare(b.variantId));
+
+      // Блокируем строки товаров на уровне СУБД и проверяем наличие товара на складе (FOR UPDATE)
+      for (const item of sortedItems) {
+        const [variant] = await tx.$queryRaw<
+          Array<{
+            id: string;
+            price: Prisma.Decimal;
+            stock: number;
+            discount: number;
+            productTitle: string;
+          }>
+        >`
+            SELECT v.id, v.price, v.stock, v.discount, p.title as "productTitle"
+            FROM "variant" v
+            JOIN "product" p ON p.id = v.product_id
+            WHERE v.id = ${item.variantId}
+            FOR UPDATE OF v
+            `;
 
         if (!variant)
           throw new BadRequestException(`Товар ${item.variantId} не найден`);
@@ -310,8 +336,11 @@ export class OrderService {
           throw new BadRequestException(`Недостаточно товара на складе`);
 
         const basePrice = Number(variant.price);
-        const finalPrice = basePrice - (basePrice * variant.discount) / 100;
-        total += finalPrice * item.quantity;
+
+        const finalPrice =
+          Math.round((basePrice - (basePrice * variant.discount) / 100) * 100) /
+          100;
+        total = Math.round((total + finalPrice * item.quantity) * 100) / 100;
 
         validatedVariants.push({
           id: variant.id,
@@ -445,7 +474,7 @@ export class OrderService {
             type: 'redirect',
             return_url: `${process.env.CLIENT_URL}/thanks?orderId=${finalizedOrder.newOrder.id}`,
           },
-          description: `Оплата заказа №${finalizedOrder.newOrder.id} в BeautyPro`,
+          description: `Оплата заказа №${finalizedOrder.newOrder.id} в Pinguo-shop`,
           metadata: {
             orderId: finalizedOrder.newOrder.id, // Передаем ID для вебхука!
           },
