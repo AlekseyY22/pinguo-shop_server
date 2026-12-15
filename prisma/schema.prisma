@@ -15,29 +15,19 @@ datasource db {
 
 model User {
    id                   String      @id @default(cuid())
-
    email                String      @unique
    password             String?
-
    displayName          String      @default("Не указано")  @map("display_name")
    picture              String      @default("https://yxozvv5vioi6ry47.public.blob.vercel-storage.com/icons/no-user-image.png")
-
    role                 UserRole    @default(REGULAR)
    method               AuthMethod
-
    isVerified           Boolean     @default(false)   @map("is_verified")
    isTwoFactorEnabled   Boolean     @default(false)   @map("is_two_factor_enabled")
-
    accounts             Account[]
-
    cartItems            CartItem[]
-
    orders               Order[]
-
    favorites            Product[]   @relation("UserFavorites")
-
    reviews              Review[]
-
    createdAt            DateTime    @default(now())   @map("created_at")
    updatedAt            DateTime    @updatedAt        @map("updated_at")
 
@@ -46,31 +36,27 @@ model User {
 
 model Account {
    id                   String      @id @default(cuid())
-
    type                 String
    provider             String
-
+   providerAccountId    String      @map("provider_account_id")
    refreshToken         String?     @map("refresh_token")
    accessToken          String?     @map("access_token")
    expiresAt            Int?        @map("expires_at")
-
    createdAt            DateTime    @default(now())   @map("created_at")
    updatedAt            DateTime    @updatedAt        @map("updated_at")
-
-   user                 User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+   user                 User       @relation(fields: [userId], references: [id], onDelete: Cascade)
    userId               String      @map("user_id")
 
+   @@unique([provider, providerAccountId])
    @@map("account")
 }
 
 model Token {
    id                   String      @id @default(uuid())
-
    email                String
    token                String      @unique
    type                 TokenType
    expiresIn            DateTime    @map("expires_in")
-
    createdAt            DateTime    @default(now())   @map("created_at")
 
    @@map("token")
@@ -80,12 +66,9 @@ model CartItem {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    quantity             Int               @default(1)
-
    userId               String                              @map("user_id")
    user                 User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-
    variantId            String                              @map("variant_id")
    variant              Variant           @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
@@ -98,26 +81,19 @@ model Order {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    status               OrderStatus       @default(PENDING)
-
    items                OrderItem[]
    total                Decimal           @db.Decimal(10,2)
-
    firstName            String                              @map("first_name")
    lastName             String?                             @map("last_name")
    phone                String
    email                String
    address              String?
    comment              String?
-
    paymentMethodId      String                              @map("payment_method_id")
    paymentMethod        PaymentMethod     @relation(fields: [paymentMethodId], references: [id])
-
    deliveryMethodId     String                              @map("delivery_method_id")
    deliveryMethod       DeliveryMethod    @relation(fields: [deliveryMethodId], references: [id])
-
-
    userId               String?                             @map("user_id")
    user                 User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
 
@@ -129,15 +105,12 @@ model OrderItem {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    quantity             Int
    priceAtPurchase      Decimal     @db.Decimal(10,2)       @map("price_at_purchase")
-
    order                Order?      @relation(fields: [orderId], references: [id])
    orderId              String?                             @map("order_id")
-
    variantId            String                              @map("variant_id")
-   variant              Variant    @relation(fields: [variantId], references: [id], onDelete: Restrict)
+   variant              Variant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
 
    @@map("order_item")
 }
@@ -146,11 +119,9 @@ model Category {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    title                String
    description          String
    image                String
-
    subcategories        Subcategory[]
 
    @@map("category")
@@ -160,14 +131,11 @@ model Subcategory {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    title                String
    description          String
    image                String
-
    categoryId           String                              @map("category_id")
    category             Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-
    products             Product[]
 
    @@map("subcategory")
@@ -180,18 +148,13 @@ model Product {
    title                String
    description          String
    images               String[]
-
    reviews              Review[]
-
    subcategory          Subcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
    subcategoryId        String?                             @map("subcategory_id")
-
    variants             Variant[]
-
    favoritedBy          User[]         @relation("UserFavorites")
 
    @@index([subcategoryId, id])
-
    @@map("product")
 }
 
@@ -203,18 +166,13 @@ model Variant {
    sku                  String      @unique
    stock                Int         @default(0)
    discount             Int         @default(0)
-   
    productId            String                              @map("product_id")
    product              Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-
    properties           VariantProperty[]
-
    orderItems           OrderItem[]
-
    cartItems            CartItem[]
 
    @@index([productId, id])
-
    @@map("variant")
 }
 
@@ -222,7 +180,6 @@ model Promotion {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    title                String
    date                 String
    image                String
@@ -234,7 +191,6 @@ model Advertisement {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    title                String
    image                String
 
@@ -245,13 +201,10 @@ model Review {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    text                 String
    rating               Int
-
    user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
    userId               String                              @map("user_id")
-
    product              Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
    productId            String                              @map("product_id")
 
@@ -276,10 +229,8 @@ model VariantProperty {
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
    value                String
-
    variantId            String                              @map("variant_id")
    variant              Variant           @relation(fields: [variantId], references: [id], onDelete: Cascade)
-
    attributeId          String            @map("attribute_id")
    attribute            Attribute         @relation(fields: [attributeId], references: [id], onDelete: Restrict)
 
@@ -291,14 +242,11 @@ model DeliveryMethod {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-
    code                 String            @unique
    name                 String
    description          String
    isEnabled            Boolean           @default(false)
-
    instruction          String?           @db.Text
-
    orders               Order[]
 
    @@map("delivery_method")
@@ -308,14 +256,11 @@ model PaymentMethod {
    id                   String      @id   @default(cuid())
    createdAt            DateTime          @default(now())   @map("created_at")
    updatedAt            DateTime          @updatedAt        @map("updated_at")
-   
    code                 String            @unique
    name                 String
    description          String
    isEnabled            Boolean           @default(false)
-
    instruction          String?           @db.Text
-
    orders               Order[]
 
    @@map("payment_method")

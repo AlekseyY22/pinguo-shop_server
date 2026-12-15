@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -19,6 +20,8 @@ import { Request, Response } from 'express';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly userService: UserService,
@@ -47,7 +50,14 @@ export class AuthService {
       false,
     );
 
-    await this.emailConfirmationService.sendVerificationToken(newUser.email);
+    try {
+      await this.emailConfirmationService.sendVerificationToken(newUser.email);
+    } catch (error) {
+      this.logger.error(
+        `Ошибка отправки письма подтверждения для ${newUser.email}`,
+        error,
+      );
+    }
 
     return {
       message:
@@ -60,15 +70,13 @@ export class AuthService {
     const user = await this.userService.getByEmail(dto.email);
 
     if (!user || !user.password) {
-      throw new NotFoundException('Пользователь не найден!');
+      throw new UnauthorizedException('Неверный email или пароль!');
     }
 
     const isValidPassword = await verify(user.password, dto.password);
 
     if (!isValidPassword) {
-      throw new UnauthorizedException(
-        'Неверный пароль! Попробуйте еще или восстановите пароль!',
-      );
+      throw new UnauthorizedException('Неверный email или пароль!');
     }
 
     if (!user.isVerified) {
@@ -109,11 +117,14 @@ export class AuthService {
     }
 
     const profile = await providerInstance.findUserByCode(code);
+    const providerAccountId = String(profile.id);
 
-    const account = await this.prisma.account.findFirst({
+    const account = await this.prisma.account.findUnique({
       where: {
-        id: profile.id,
-        provider: profile.provider,
+        provider_providerAccountId: {
+          provider: profile.provider,
+          providerAccountId,
+        },
       },
     });
 
@@ -138,6 +149,7 @@ export class AuthService {
           userId: user.id,
           type: 'oauth',
           provider: profile.provider,
+          providerAccountId,
           accessToken: profile.access_token,
           refreshToken: profile.refresh_token,
           expiresAt: profile.expires_at,
@@ -150,11 +162,13 @@ export class AuthService {
   //Выход=============================================================
   public async logout(req: Request, res: Response): Promise<void> {
     const sessionName = this.configService.getOrThrow<string>('SESSION_NAME');
+    const sessionDomain = this.configService.get<string>('SESSION_DOMAIN');
     const isProduction = process.env.NODE_ENV === 'production';
 
     return new Promise((resolve, reject) => {
       req.session.destroy((error) => {
         if (error) {
+          this.logger.error('Ошибка при уничтожении сессии', error);
           return reject(
             new InternalServerErrorException(
               'Не удалось завершить сессию! Возможно возникла проблема с сервером или сессия уже была завершена.',
@@ -164,7 +178,7 @@ export class AuthService {
         res.clearCookie(sessionName, {
           //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
           // Точка перед доменом критически важна, чтобы прокси на Vercel стер куку!
-          domain: isProduction ? '.pinguo-shop-client.vercel.app' : undefined,
+          ...(sessionDomain ? { domain: sessionDomain } : {}),
           path: '/',
           httpOnly: true,
           secure: isProduction,
@@ -183,14 +197,16 @@ export class AuthService {
 
       req.session.save((error) => {
         if (error) {
+          this.logger.error('Ошибка сохранения сессии в Redis', error);
           return reject(
             new InternalServerErrorException(
               'Не удалось сохранить сессию! Проверьте настройки параметров сессии!',
             ),
           );
         }
-
-        resolve({ user });
+        // Вырезаем хеш пароля перед отправкой объекта пользователя на фронтенд
+        const { password, ...safeUser } = user;
+        resolve({ user: safeUser });
       });
     });
   }

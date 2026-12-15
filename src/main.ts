@@ -42,9 +42,7 @@ async function bootstrap() {
       saveUninitialized: false,
       proxy: true,
       cookie: {
-        domain: isProduction
-          ? '.pinguo-shop-client.vercel.app'
-          : config.get<string>('SESSION_DOMAIN'),
+        domain: config.get<string>('SESSION_DOMAIN'),
         maxAge: ms(config.getOrThrow<StringValue>('SESSION_MAX_AGE')),
         httpOnly: parseBoolean(config.getOrThrow<string>('SESSION_HTTP_ONLY')),
         secure: parseBoolean(config.getOrThrow<string>('SESSION_SECURE')),
