@@ -176,8 +176,6 @@ export class AuthService {
           );
         }
         res.clearCookie(sessionName, {
-          //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-          // Точка перед доменом критически важна, чтобы прокси на Vercel стер куку!
           ...(sessionDomain ? { domain: sessionDomain } : {}),
           path: '/',
           httpOnly: true,
