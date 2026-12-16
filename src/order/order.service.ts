@@ -343,8 +343,13 @@ export class OrderService {
             stock: number;
             discount: number;
           }>
-        >`SELECT v.id, v.price, v.stock, v.discount FROM "variant" v JOIN "product" p ON p.id = v.product_id WHERE v.id IN (${Prisma.join(variantIds)}) ORDER BY v.id ASC FOR UPDATE OF v;
-        >`;
+        >`
+  SELECT v.id, v.price, v.stock, v.discount
+  FROM "variant" v
+  WHERE v.id = ANY(${variantIds}::text[])
+  ORDER BY v.id ASC
+  FOR UPDATE OF v
+`;
 
         const variantsMap = new Map(lockedVariants.map((v) => [v.id, v]));
 
