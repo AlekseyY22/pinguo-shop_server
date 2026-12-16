@@ -13,10 +13,14 @@ import {
 import { OrderService } from './order.service';
 import { Authorization } from '../auth/decorators/auth.decorator';
 import { User, UserRole } from '@prisma/client';
-import { OrderDto, PaginationDto, UpdateOrderStatusDto } from './dto/order.dto';
+import {
+  OrderDto,
+  PaginationDto,
+  UpdateOrderStatusDto,
+  YookassaWebhookDto,
+} from './dto/order.dto';
 import { CurrentUser } from '../user/decorators/user.decorator';
 import { YookassaIpGuard } from './guards/yookassa-ip.guard';
-import { PaymentStatusDto } from './dto/payment-status.dto';
 
 @Controller('orders')
 export class OrderController {
@@ -77,7 +81,7 @@ export class OrderController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(YookassaIpGuard)
   @Post('status')
-  async updateStatus(@Body() dto: PaymentStatusDto) {
+  async updateStatus(@Body() dto: YookassaWebhookDto) {
     return this.orderService.updateStatus(dto);
   }
 }

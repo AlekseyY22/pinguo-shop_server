@@ -12,23 +12,8 @@ import { MailService } from '../mail/mail.service';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { OrderDto } from './dto/order.dto';
 import { v4 as uuidv4 } from 'uuid';
-import { PaymentStatusDto } from './dto/payment-status.dto';
 import { TelegramService } from '../telegram/telegram.service';
 import { ConfigService } from '@nestjs/config';
-
-interface YookassaPaymentResponse {
-  id: string;
-  status: string;
-  amount: {
-    value: string;
-    currency: string;
-  };
-  confirmation: {
-    type: 'redirect';
-    confirmation_url: string;
-  };
-  metadata?: Record<string, any>;
-}
 
 const ORDER_DETAILS_INCLUDE = {
   items: {
@@ -239,7 +224,7 @@ export class OrderService {
         );
       }
 
-      // 2. Если заказ отменяется — параллельно возвращаем товары на склад
+      // Если заказ отменяется — параллельно возвращаем товары на склад
       if (newStatus === OrderStatus.CANCELLED && order.items.length > 0) {
         await Promise.all(
           order.items.map((item) =>
@@ -251,7 +236,7 @@ export class OrderService {
         );
       }
 
-      // 3. Обновляем статус заказа в базе данных
+      // Обновляем статус заказа в базе данных
       const updatedOrder = await tx.order.update({
         where: { id: orderId },
         data: { status: newStatus },
@@ -265,7 +250,7 @@ export class OrderService {
       return updatedOrder;
     });
 
-    // 4. ФАЗА УВЕДОМЛЕНИЙ (Выполняется асинхронно вне транзакции БД)
+    // ФАЗА УВЕДОМЛЕНИЙ (Выполняется асинхронно вне транзакции БД)
     if (orderForNotifications) {
       void this.sendCancellationNotifications(orderForNotifications);
     }
@@ -592,7 +577,7 @@ export class OrderService {
       }
 
       // Меняем статус на PAID_AND_WAITING только из PENDING,
-      // чтобы запоздалый повторный вебхук не откатил уже отправленный (SHIPPED) заказ назад
+      // чтобы запоздалый повторный вебхук не откатил уже отправленный заказ назад
       await this.prisma.order.updateMany({
         where: {
           id: orderId,
@@ -641,7 +626,6 @@ export class OrderService {
       if (cancelledOrder) {
         void this.sendCancellationNotifications(cancelledOrder);
       }
-
       return true;
     }
     return true;

@@ -20,8 +20,10 @@ async function bootstrap() {
   // УСТАНАВЛИВАЕМ ГЛОБАЛЬНЫЙ ПРЕФИКС ДЛЯ ВСЕХ КОНТРОЛЛЕРОВ БЭКЕНДА
   app.setGlobalPrefix('api');
 
-  const config = app.get(ConfigService);
+  // чтобы при перезапуске сервера корректно закрывались соединения с БД и Redis
+  app.enableShutdownHooks();
 
+  const config = app.get(ConfigService);
   const redis = new Redis(config.getOrThrow('REDIS_URL'));
 
   app.use(cookieParser(config.getOrThrow<string>('COOKIES_SECRET')));
@@ -36,7 +38,7 @@ async function bootstrap() {
     session({
       secret: config.getOrThrow<string>('SESSION_SECRET'),
       name: config.getOrThrow<string>('SESSION_NAME'),
-      resave: true,
+      resave: false,
       saveUninitialized: false,
       proxy: true,
       cookie: {
@@ -61,5 +63,13 @@ async function bootstrap() {
   });
 
   await app.listen(config.getOrThrow<number>('APPLICATION_PORT'));
+
+  // Корректно закрываем клиент Redis при остановке Node.js процесса,
+  // чтобы не плодить висячие подключения при деплоях
+  const shutdown = async () => {
+    await redis.quit();
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }
 void bootstrap();

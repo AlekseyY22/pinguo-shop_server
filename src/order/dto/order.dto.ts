@@ -1,6 +1,7 @@
 import { OrderStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMinSize,
   IsArray,
   IsEmail,
@@ -104,4 +105,19 @@ export class PaginationDto {
   @Min(1)
   @Max(100, { message: 'Максимальное количество элементов на странице — 100' })
   perPage?: number = 10; // значение по умолчанию
+}
+
+export class YookassaWebhookDto {
+  @Allow()
+  type?: string;
+
+  @Allow()
+  event?: string;
+
+  @Allow()
+  object?: {
+    id: string;
+    status?: string;
+    metadata?: Record<string, any>;
+  };
 }
