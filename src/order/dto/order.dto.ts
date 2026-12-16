@@ -1,6 +1,7 @@
 import { OrderStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   IsArray,
   IsEmail,
   IsEnum,
@@ -9,6 +10,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -22,7 +24,8 @@ export class OrderDto {
   status?: OrderStatus;
 
   //======================================
-  @IsArray({ message: 'В заказе нет товаров!' })
+  @IsArray({ message: 'Некорректный формат списка товаров!' })
+  @ArrayMinSize(1, { message: 'В заказе должен быть хотя бы один товар!' })
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items!: OrderItemDto[];
@@ -71,11 +74,13 @@ export class OrderDto {
 //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 export class OrderItemDto {
   //=======================================
-  @IsNumber({}, { message: 'Количество должно быть числом!' })
+  @IsInt({ message: 'Количество должно быть целым числом!' })
+  @Min(1, { message: 'Минимальное количество товара — 1!' })
   quantity!: number;
 
   //========================================
   @IsString({ message: 'Значение для товара должно быть строкой!' })
+  @IsNotEmpty({ message: 'Не указан вариант товара!' })
   variantId!: string;
 }
 
@@ -97,5 +102,6 @@ export class PaginationDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100, { message: 'Максимальное количество элементов на странице — 100' })
   perPage?: number = 10; // значение по умолчанию
 }

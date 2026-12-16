@@ -24,8 +24,6 @@ async function bootstrap() {
 
   const redis = new Redis(config.getOrThrow('REDIS_URL'));
 
-  const isProduction = process.env.NODE_ENV === 'production';
-
   app.use(cookieParser(config.getOrThrow<string>('COOKIES_SECRET')));
 
   app.useGlobalPipes(
