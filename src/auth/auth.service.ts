@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -13,10 +14,11 @@ import { ProviderService } from './provider/provider.service';
 import { EmailConfirmationService } from './email-confirmation/email-confirmation.service';
 import { TwoFactorAuthService } from './two-factor-auth/two-factor-auth.service';
 import { RegisterDto } from './dto/register.dto';
-import { AuthMethod, User } from '@prisma/client';
+import { AuthMethod, User, Prisma } from '@prisma/client';
 import { LoginDto } from './dto/login.dto';
 import { verify } from 'argon2';
 import { Request, Response } from 'express';
+import { parseBoolean } from '../libs/utils/parse-boolean.util';
 
 @Injectable()
 export class AuthService {
@@ -41,14 +43,27 @@ export class AuthService {
       );
     }
 
-    const newUser = await this.userService.create(
-      dto.email,
-      dto.password,
-      dto.name,
-      '',
-      AuthMethod.CREDENTIALS,
-      false,
-    );
+    let newUser: User;
+    try {
+      newUser = await this.userService.create(
+        dto.email,
+        dto.password,
+        dto.name,
+        '',
+        AuthMethod.CREDENTIALS,
+        false,
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Регистрация не удалась! Пользователь с таким email уже существует!',
+        );
+      }
+      throw error;
+    }
 
     try {
       await this.emailConfirmationService.sendVerificationToken(newUser.email);
@@ -80,7 +95,13 @@ export class AuthService {
     }
 
     if (!user.isVerified) {
-      await this.emailConfirmationService.sendVerificationToken(user.email);
+      try {
+        await this.emailConfirmationService.sendVerificationToken(user.email);
+      } catch (error) {
+        this.logger.warn(
+          `Повторная отправка токена для ${user.email} пропущена или завершилась ошибкой`,
+        );
+      }
       throw new UnauthorizedException(
         'Ваш email не подтвержден! Пожалуйста, проверьте вашу почту и подтвердите email',
       );
@@ -117,45 +138,71 @@ export class AuthService {
     }
 
     const profile = await providerInstance.findUserByCode(code);
+    if (!profile.email) {
+      throw new BadRequestException(
+        'Провайдер авторизации не передал ваш Email. Разрешите доступ к Email в настройках соцсети или войдите другим способом.',
+      );
+    }
     const providerAccountId = String(profile.id);
+    const providerKey =
+      profile.provider.toUpperCase() as keyof typeof AuthMethod;
+    const authMethod = AuthMethod[providerKey];
 
-    const account = await this.prisma.account.findUnique({
-      where: {
-        provider_providerAccountId: {
-          provider: profile.provider,
-          providerAccountId,
-        },
-      },
-    });
-
-    let user = account?.userId
-      ? await this.userService.getById(account.userId)
-      : await this.userService.getByEmail(profile.email);
-
-    if (!user) {
-      user = await this.userService.create(
-        profile.email,
-        '',
-        profile.name,
-        profile.picture,
-        AuthMethod[profile.provider.toUpperCase()],
-        true,
+    if (!authMethod) {
+      throw new BadRequestException(
+        `Метод авторизации '${profile.provider}' не поддерживается.`,
       );
     }
 
-    if (!account) {
-      await this.prisma.account.create({
-        data: {
-          userId: user.id,
-          type: 'oauth',
-          provider: profile.provider,
-          providerAccountId,
-          accessToken: profile.access_token,
-          refreshToken: profile.refresh_token,
-          expiresAt: profile.expires_at,
+    const user = await this.prisma.$transaction(async (tx) => {
+      const account = await this.prisma.account.findUnique({
+        where: {
+          provider_providerAccountId: {
+            provider: profile.provider,
+            providerAccountId,
+          },
         },
       });
-    }
+
+      let currentUser = account?.userId
+        ? await tx.user.findUnique({ where: { id: account.userId } })
+        : await tx.user.findUnique({ where: { email: profile.email } });
+
+      if (!currentUser) {
+        currentUser = await tx.user.create({
+          data: {
+            email: profile.email,
+            password: '',
+            displayName: profile.name,
+            picture: profile.picture || '',
+            method: authMethod,
+            isVerified: true,
+          },
+        });
+      } else if (!currentUser.isVerified) {
+        currentUser = await tx.user.update({
+          where: { id: currentUser.id },
+          data: {
+            isVerified: true,
+            password: '',
+          },
+        });
+      }
+      if (!account) {
+        await tx.account.create({
+          data: {
+            userId: currentUser.id,
+            type: 'oauth',
+            provider: profile.provider,
+            providerAccountId,
+            accessToken: profile.access_token,
+            refreshToken: profile.refresh_token,
+            expiresAt: profile.expires_at,
+          },
+        });
+      }
+      return currentUser;
+    });
     return this.saveSession(req, user);
   }
 
@@ -163,12 +210,17 @@ export class AuthService {
   public async logout(req: Request, res: Response): Promise<void> {
     const sessionName = this.configService.getOrThrow<string>('SESSION_NAME');
     const sessionDomain = this.configService.get<string>('SESSION_DOMAIN');
-    const isProduction = process.env.NODE_ENV === 'production';
+    const isSecure = parseBoolean(
+      this.configService.getOrThrow<string>('SESSION_SECURE'),
+    );
+    const isHttpOnly = parseBoolean(
+      this.configService.getOrThrow<string>('SESSION_HTTP_ONLY'),
+    );
 
     return new Promise((resolve, reject) => {
       req.session.destroy((error) => {
         if (error) {
-          this.logger.error('Ошибка при уничтожении сессии', error);
+          this.logger.error('Ошибка при удалении сессии', error);
           return reject(
             new InternalServerErrorException(
               'Не удалось завершить сессию! Возможно возникла проблема с сервером или сессия уже была завершена.',
@@ -178,8 +230,8 @@ export class AuthService {
         res.clearCookie(sessionName, {
           ...(sessionDomain ? { domain: sessionDomain } : {}),
           path: '/',
-          httpOnly: true,
-          secure: isProduction,
+          httpOnly: isHttpOnly,
+          secure: isSecure,
           sameSite: 'lax',
         });
         res.json(true);
@@ -191,20 +243,32 @@ export class AuthService {
   //Сохранение сессии=================================================
   public async saveSession(req: Request, user: User) {
     return new Promise((resolve, reject) => {
-      req.session.userId = user.id;
-
-      req.session.save((error) => {
-        if (error) {
-          this.logger.error('Ошибка сохранения сессии в Redis', error);
+      req.session.regenerate((regenError) => {
+        if (regenError) {
+          this.logger.error('Ошибка регенерации сессии в Redis', regenError);
           return reject(
             new InternalServerErrorException(
-              'Не удалось сохранить сессию! Проверьте настройки параметров сессии!',
+              'Не удалось инициализировать сессию!',
             ),
           );
         }
-        // Вырезаем хеш пароля перед отправкой объекта пользователя на фронтенд
-        const { password, ...safeUser } = user;
-        resolve({ user: safeUser });
+
+        req.session.userId = user.id;
+
+        req.session.save((saveError) => {
+          if (saveError) {
+            this.logger.error('Ошибка сохранения сессии в Redis', saveError);
+            return reject(
+              new InternalServerErrorException(
+                'Не удалось сохранить сессию! Проверьте настройки параметров сессии!',
+              ),
+            );
+          }
+
+          // Вырезаем хеш пароля перед отправкой объекта пользователя на фронтенд
+          const { password, ...safeUser } = user;
+          resolve({ user: safeUser });
+        });
       });
     });
   }

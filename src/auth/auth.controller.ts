@@ -15,6 +15,7 @@ import {
 import { AuthService } from './auth.service';
 import { ProviderService } from './provider/provider.service';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import { RegisterDto } from './dto/register.dto';
 import { RecaptchaGuard } from './guards/recaptcha.guard';
 import { AuthProviderGuard } from './guards/provider.guard';
@@ -31,7 +32,8 @@ export class AuthController {
 
   //Регистрация======================================================
   @Post('register')
-  @HttpCode(HttpStatus.OK)
+  @UseGuards(RecaptchaGuard)
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   public async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
@@ -39,6 +41,7 @@ export class AuthController {
   //Вход==============================================================
   @Post('login')
   @UseGuards(RecaptchaGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   public async login(@Req() req: Request, @Body() dto: LoginDto) {
     return this.authService.login(req, dto);
@@ -49,19 +52,22 @@ export class AuthController {
   @UseGuards(AuthProviderGuard)
   public async callback(
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Res() res: Response,
     @Query('code') code: string,
     @Param('provider') provider: string,
   ) {
+    const clientUrl = this.configService.getOrThrow<string>('ALLOWED_ORIGIN');
+
     if (!code) {
       throw new BadRequestException('Не предоставлен код авторизации!');
     }
 
-    await this.authService.extractProfileFromCode(req, provider, code);
-
-    return res.redirect(
-      `${this.configService.getOrThrow<string>('ALLOWED_ORIGIN')}`,
-    );
+    try {
+      await this.authService.extractProfileFromCode(req, provider, code);
+      return res.redirect(clientUrl);
+    } catch (error) {
+      return res.redirect(`${clientUrl}/login?error=oauth_failed`);
+    }
   }
 
   //==========================================================
@@ -69,6 +75,11 @@ export class AuthController {
   @UseGuards(AuthProviderGuard)
   public async connect(@Param('provider') provider: string) {
     const providerInstance = this.providerService.findByService(provider);
+    if (!providerInstance) {
+      throw new BadRequestException(
+        `Провайдер '${provider}' не поддерживается`,
+      );
+    }
     return {
       url: providerInstance?.getAuthUrl(),
     };
@@ -77,10 +88,7 @@ export class AuthController {
   //Выход==============================================================
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  public async logout(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  public async logout(@Req() req: Request, @Res() res: Response) {
     return this.authService.logout(req, res);
   }
 }
