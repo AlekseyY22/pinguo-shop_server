@@ -8,29 +8,46 @@ import { TwoFactorAuthTemplate } from './templates/two-factor-auth.template';
 import { OrderConfirmationTemplate } from './templates/order-confermation.template';
 import { OrderCancelledTemplate } from './templates/order-cancelled.template';
 
-interface OrderItem {
+interface IOrderItem {
   id: string;
   quantity: number;
   priceAtPurchase: number;
   variant?: {
     product?: {
       title: string;
-    };
-  };
+    } | null;
+    properties?: IVariantProperty[];
+  } | null;
 }
+
+interface IVariantProperty {
+  id: string;
+  value: string;
+  variantId: string;
+  attributeId: string;
+  attribute: IAttribute;
+}
+
 interface IDelivery {
+  id: string;
   name: string;
 }
 
 interface IPayment {
+  id: string;
   name: string;
 }
 
-export interface Order {
+interface IAttribute {
+  id: string;
+  name: string;
+}
+
+export interface IOrder {
   id: string;
   firstName: string;
   total: number;
-  items: OrderItem[];
+  items: IOrderItem[];
   address: string | null;
   phone: string;
   deliveryMethod: IDelivery;
@@ -68,7 +85,7 @@ export class MailService {
   }
 
   //Подтверждение заказа
-  public async sendOrderConfirmation(email: string, order: Order) {
+  public async sendOrderConfirmation(email: string, order: IOrder) {
     const html = await render(OrderConfirmationTemplate(order));
 
     return this.sendMail(
@@ -79,7 +96,7 @@ export class MailService {
   }
 
   //Отмена заказа
-  public async sendOrderCancellation(email: string, order: Order) {
+  public async sendOrderCancellation(email: string, order: IOrder) {
     const html = await render(OrderCancelledTemplate(order));
 
     return this.sendMail(

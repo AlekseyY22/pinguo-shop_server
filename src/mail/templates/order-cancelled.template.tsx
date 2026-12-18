@@ -9,9 +9,9 @@ import {
 } from '@react-email/components';
 import { Html } from '@react-email/html';
 import * as React from 'react';
-import { Order } from '../mail.service';
+import { IOrder } from '../mail.service';
 
-export const OrderCancelledTemplate = (order: Order) => {
+export const OrderCancelledTemplate = (order: IOrder) => {
   const orderNumber =
     order?.id && order.id.length >= 6
       ? order.id.slice(-6).toUpperCase()

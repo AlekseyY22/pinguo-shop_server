@@ -6,9 +6,12 @@ import {
 import { PrismaService } from '../../prisma.service';
 import { MailService } from '../../mail/mail.service';
 import { TokenType } from '@prisma/client';
+import { randomInt, timingSafeEqual } from 'crypto';
 
 @Injectable()
 export class TwoFactorAuthService {
+  private readonly TOKEN_TTL_MS = 5 * 60 * 1000;
+
   public constructor(
     private readonly prismaService: PrismaService,
     private readonly mailService: MailService,
@@ -24,26 +27,32 @@ export class TwoFactorAuthService {
     });
 
     if (!existingToken) {
-      throw new NotFoundException(
-        'Токен двухфакторной аутентификации не найден!',
-      );
-    }
-
-    if (existingToken.token !== code) {
       throw new BadRequestException(
-        'Неверный код двухфакторной аутентификации! Проверьте введенный код.',
+        'Код двухфакторной аутентификации не найден или уже использован. Запросите новый код.',
       );
     }
 
     const hasExpired = new Date(existingToken.expiresIn) < new Date();
 
     if (hasExpired) {
+      await this.prismaService.token.deleteMany({
+        where: { id: existingToken.id },
+      });
+
       throw new BadRequestException(
-        'Срок действия токена двухфакторной аутентификации истек! Запросите новый токен.',
+        'Срок действия кода двухфакторной аутентификации истек! Запросите новый код.',
       );
     }
 
-    await this.prismaService.token.delete({
+    const isCodeValid = this.safeCompare(existingToken.token, code.trim());
+
+    if (!isCodeValid) {
+      throw new BadRequestException(
+        'Неверный код двухфакторной аутентификации! Проверьте введенный код.',
+      );
+    }
+
+    await this.prismaService.token.deleteMany({
       where: {
         id: existingToken.id,
         type: TokenType.TWO_FACTOR,
@@ -67,28 +76,17 @@ export class TwoFactorAuthService {
 
   //Генерация токена====================================================
   private async generateTwoFactorToken(email: string) {
-    const token = Math.floor(
-      Math.random() * (1000000 - 100000) + 100000,
-    ).toString();
-    const expiresIn = new Date(new Date(new Date().getTime() + 300000));
+    const token = randomInt(100000, 1000000).toString();
+    const expiresIn = new Date(Date.now() + this.TOKEN_TTL_MS);
 
-    const existingToken = await this.prismaService.token.findFirst({
+    await this.prismaService.token.deleteMany({
       where: {
         email,
         type: TokenType.TWO_FACTOR,
       },
     });
 
-    if (existingToken) {
-      await this.prismaService.token.delete({
-        where: {
-          id: existingToken.id,
-          type: TokenType.TWO_FACTOR,
-        },
-      });
-    }
-
-    const twoFactorToken = await this.prismaService.token.create({
+    return this.prismaService.token.create({
       data: {
         email,
         token,
@@ -96,7 +94,16 @@ export class TwoFactorAuthService {
         type: TokenType.TWO_FACTOR,
       },
     });
+  }
 
-    return twoFactorToken;
+  private safeCompare(a: string, b: string): boolean {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+
+    if (bufA.length !== bufB.length) {
+      return false;
+    }
+
+    return timingSafeEqual(bufA, bufB);
   }
 }

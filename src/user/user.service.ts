@@ -86,24 +86,6 @@ export class UserService {
         method,
         isVerified,
       },
-      // include: {
-      //   accounts: true,
-      //   favorites: {
-      //     include: {
-      //       subcategory: true,
-      //     },
-      //   },
-      //   orders: true,
-      //   cartItems: {
-      //     include: {
-      //       variant: {
-      //         include: {
-      //           product: true,
-      //         },
-      //       },
-      //     },
-      //   },
-      // },
     });
 
     return {

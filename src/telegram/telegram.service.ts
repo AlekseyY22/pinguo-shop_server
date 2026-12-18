@@ -26,7 +26,7 @@ export interface IVariantProperty {
   attribute: IAttribute;
 }
 
-interface OrderItem {
+interface IOrderItem {
   id: string;
   quantity: number;
   priceAtPurchase: number;
@@ -48,7 +48,7 @@ interface IOrder {
   comment?: string | null;
   status: OrderStatus;
   total: number;
-  items: OrderItem[];
+  items: IOrderItem[];
   deliveryMethod: IDelivery;
   paymentMethod: IPayment;
 }
@@ -117,46 +117,6 @@ export class TelegramService implements OnModuleInit {
 
     return formatted ? ` (${this.escapeHtml(formatted)})` : '';
   }
-
-  //=======================================================
-  //   public async sendAdminNotification(order: IOrder) {
-  //     if (!this.bot || !this.adminChatId) return;
-
-  //     try {
-  //       const itemsText = order.items
-  //         .map(
-  //           (item) => `▪️ ${item.variant?.product?.title} (${item.quantity} шт.)`,
-  //         )
-  //         .join('\n');
-
-  //       const deliveryName = order.deliveryMethod?.name || 'Не указан';
-  //       const paymentName = order.paymentMethod?.name || 'Не указан';
-
-  //       const message = `🛍 *НОВЫЙ ЗАКАЗ №${order.id}*
-
-  // 👤 *Покупатель:* ${order.firstName} ${order.lastName || ''}
-  // 📞 *Телефон:* ${order.phone}
-  // 📧 *Email:* ${order.email}
-  // 🚚 *Способ доставки:* ${deliveryName}
-  // 📍 *Адрес:* ${order.address || 'Не указан'}
-  // 💳 *Способ оплаты:* ${paymentName}
-  // 💬 *Комментарий:* ${order.comment || 'Нет'}
-
-  // 📦 *Состав заказа:*
-  // ${itemsText}
-
-  // 💰 *Сумма:* ${order.total.toFixed(2)} BYN
-  // ⚙️ *Статус:* ${order.status}`;
-
-  //       await this.bot.telegram.sendMessage(this.adminChatId, message, {
-  //         parse_mode: 'Markdown',
-  //       });
-  //     } catch (error: any) {
-  //       this.logger.error(
-  //         `Ошибка отправки сообщения в Telegram: ${error.message}`,
-  //       );
-  //     }
-  //   }
 
   public async sendAdminNotification(order: IOrder) {
     if (!this.bot || !this.adminChatId) return;

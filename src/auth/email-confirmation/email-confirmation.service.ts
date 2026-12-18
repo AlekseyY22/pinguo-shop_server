@@ -16,6 +16,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class EmailConfirmationService {
+  private readonly TOKEN_TTL_MS = 3600 * 1000;
+
   public constructor(
     private readonly prismaService: PrismaService,
     private readonly mailService: MailService,
@@ -40,6 +42,11 @@ export class EmailConfirmationService {
     const hasExpired = new Date(existingToken.expiresIn) < new Date();
 
     if (hasExpired) {
+      // Удаляем просроченный токен из БД, чтобы не копить мусор
+      await this.prismaService.token.deleteMany({
+        where: { id: existingToken.id },
+      });
+
       throw new BadRequestException(
         'Токен подтверждения истек! Запросите новый токен для подтверждения.',
       );
@@ -53,23 +60,24 @@ export class EmailConfirmationService {
       );
     }
 
-    await this.prismaService.user.update({
-      where: {
-        id: existingUser.id,
-      },
-      data: {
-        isVerified: true,
-      },
-    });
+    const [updatedUser] = await this.prismaService.$transaction([
+      this.prismaService.user.update({
+        where: {
+          id: existingUser.id,
+        },
+        data: {
+          isVerified: true,
+        },
+      }),
+      this.prismaService.token.deleteMany({
+        where: {
+          id: existingToken.id,
+          type: TokenType.VERIFICATION,
+        },
+      }),
+    ]);
 
-    await this.prismaService.token.deleteMany({
-      where: {
-        id: existingToken.id,
-        type: TokenType.VERIFICATION,
-      },
-    });
-
-    return this.authService.saveSession(req, existingUser);
+    return this.authService.saveSession(req, updatedUser);
   }
 
   //Отправка письма на почту=====================================================
@@ -87,25 +95,16 @@ export class EmailConfirmationService {
   //Генерация токена============================================================
   private async generateVerificationToken(email: string) {
     const token = uuidv4();
-    const expiresIn = new Date(new Date(new Date().getTime() + 3600 * 1000));
+    const expiresIn = new Date(Date.now() + this.TOKEN_TTL_MS);
 
-    const existingToken = await this.prismaService.token.findFirst({
+    await this.prismaService.token.deleteMany({
       where: {
         email,
         type: TokenType.VERIFICATION,
       },
     });
 
-    if (existingToken) {
-      await this.prismaService.token.deleteMany({
-        where: {
-          id: existingToken.id,
-          type: TokenType.VERIFICATION,
-        },
-      });
-    }
-
-    const verificationToken = await this.prismaService.token.create({
+    return await this.prismaService.token.create({
       data: {
         email,
         token,
@@ -113,7 +112,5 @@ export class EmailConfirmationService {
         type: TokenType.VERIFICATION,
       },
     });
-
-    return verificationToken;
   }
 }
