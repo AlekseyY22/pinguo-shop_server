@@ -18,7 +18,7 @@ model User {
    email                String      @unique
    password             String?
    displayName          String      @default("Не указано")  @map("display_name")
-   picture              String      @default("https://yxozvv5vioi6ry47.public.blob.vercel-storage.com/icons/no-user-image.png")
+   picture              String?
    role                 UserRole    @default(REGULAR)
    method               AuthMethod
    isVerified           Boolean     @default(false)   @map("is_verified")
@@ -245,7 +245,7 @@ model DeliveryMethod {
    code                 String            @unique
    name                 String
    description          String
-   isEnabled            Boolean           @default(false)
+   isEnabled            Boolean           @default(false)   @map("is_enabled")
    instruction          String?           @db.Text
    orders               Order[]
 
@@ -259,7 +259,7 @@ model PaymentMethod {
    code                 String            @unique
    name                 String
    description          String
-   isEnabled            Boolean           @default(false)
+   isEnabled            Boolean           @default(false)   @map("is_enabled")
    instruction          String?           @db.Text
    orders               Order[]
 

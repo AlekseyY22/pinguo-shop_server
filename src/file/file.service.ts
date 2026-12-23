@@ -1,8 +1,14 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { del, put } from '@vercel/blob';
 
 @Injectable()
 export class FileService {
+  private readonly logger = new Logger(FileService.name);
+
   //======================================================
   async saveFiles(files: Express.Multer.File[], folder: string = 'products') {
     const response = await Promise.all(
@@ -49,6 +55,7 @@ export class FileService {
       await del(validUrls);
       return { success: true };
     } catch (error) {
+      this.logger.error('Ошибка при удалении файлов из Vercel Blob', error);
       throw new InternalServerErrorException(
         `Ошибка при удалении файлов: ${error}`,
       );
