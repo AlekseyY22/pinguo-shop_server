@@ -16,6 +16,9 @@ export class ProductService {
   ) {}
 
   private readonly catalogProductInclude = {
+    images: {
+      orderBy: { order: 'asc' as const },
+    },
     subcategory: {
       select: { id: true, title: true },
     },
@@ -113,6 +116,9 @@ export class ProductService {
         id: productId,
       },
       include: {
+        images: {
+          orderBy: { order: 'asc' },
+        },
         subcategory: true,
         variants: {
           include: {
@@ -178,6 +184,9 @@ export class ProductService {
       this.prisma.product.findMany({
         where: whereCondition,
         include: {
+          images: {
+            orderBy: { order: 'asc' },
+          },
           subcategory: {
             select: { id: true, title: true },
           },
@@ -185,7 +194,6 @@ export class ProductService {
             where: variantFilter, // Подтягиваем именно тот вариант, который подошел под фильтр
             orderBy: [
               { stock: 'desc' }, // Сначала в наличии
-              // { price: 'asc' },  // Затем самый выгодный по цене
             ],
             take: 1, // Берем только ОДИН вариант для витрины
             include: {
@@ -244,23 +252,7 @@ export class ProductService {
           some: { id: { in: variantIds } },
         },
       },
-      include: {
-        subcategory: {
-          select: { id: true, title: true },
-        },
-        variants: {
-          orderBy: [{ stock: 'desc' }],
-          take: 1,
-          include: {
-            properties: {
-              include: { attribute: true },
-            },
-          },
-        },
-        _count: {
-          select: { variants: true },
-        },
-      },
+      include: this.catalogProductInclude,
       take: limit,
     });
 
@@ -278,6 +270,9 @@ export class ProductService {
         },
       },
       include: {
+        images: {
+          orderBy: { order: 'asc' },
+        },
         variants: {
           orderBy: { price: 'asc' },
         },
@@ -316,6 +311,9 @@ export class ProductService {
         },
       },
       include: {
+        images: {
+          orderBy: { order: 'asc' },
+        },
         subcategory: {
           select: { id: true, title: true },
         },
@@ -374,8 +372,20 @@ export class ProductService {
       data: {
         title: dto.title,
         description: dto.description,
-        images: dto.images,
         subcategoryId: dto.subcategoryId,
+        images: {
+          create: dto.images.map((img, index) => ({
+            url: img.url,
+            order: img.order ?? index,
+            attributeId: img.attributeId || null,
+            attributeValue: img.attributeValue?.trim() || null,
+          })),
+        },
+      },
+      include: {
+        images: {
+          orderBy: { order: 'asc' },
+        },
       },
     });
   }
@@ -384,46 +394,79 @@ export class ProductService {
   async update(productId: string, dto: ProductDto) {
     const currentProduct = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, images: true },
+      select: {
+        id: true,
+        images: { select: { url: true } }, // Достаём только URL текущих картинок
+      },
     });
 
     if (!currentProduct) throw new NotFoundException('Товар не найден!');
 
-    // Вычисляем картинки, которые администратор удалил из галереи
-    const imagesToDelete = currentProduct.images.filter(
-      (img) => !dto.images.includes(img),
-    );
+    // Вычисляем URL картинок, которые администратор удалил из галереи
+    const incomingUrls = new Set(dto.images.map((img) => img.url));
+    const imagesToDelete = currentProduct.images
+      .map((img) => img.url)
+      .filter((url) => !incomingUrls.has(url));
 
+    // Обновляем основные поля и перезаписываем связи ProductImage
+    const updatedProduct = await this.prisma.product.update({
+      where: {
+        id: productId,
+      },
+      data: {
+        title: dto.title,
+        description: dto.description,
+        subcategoryId: dto.subcategoryId,
+        images: {
+          deleteMany: {}, // Удаляем старые записи из product_image
+          create: dto.images.map((img, index) => ({
+            url: img.url,
+            order: img.order ?? index,
+            attributeId: img.attributeId || null,
+            attributeValue: img.attributeValue?.trim() || null,
+          })),
+        },
+      },
+      include: {
+        images: {
+          orderBy: { order: 'asc' },
+        },
+      },
+    });
+
+    // Удаляем файлы с диска/облака только после успешного обновления БД
     if (imagesToDelete.length > 0) {
       await this.fileService.deleteFiles(imagesToDelete);
     }
 
-    return this.prisma.product.update({
-      where: {
-        id: productId,
-      },
-      data: dto,
-    });
+    return updatedProduct;
   }
 
   //Удаление товара===========================================
   async delete(productId: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, images: true },
+      select: {
+        id: true,
+        images: { select: { url: true } }, // Достаём только URL картинок
+      },
     });
 
     if (!product) throw new NotFoundException('Товар не найден!');
 
-    //удаление картинок товара из blob vercel
-    if (product.images && product.images.length > 0) {
-      await this.fileService.deleteFiles(product.images);
-    }
-
-    return this.prisma.product.delete({
+    // Удаляем сам товар из БД (записи в product_image удалятся каскадно)
+    const deletedProduct = await this.prisma.product.delete({
       where: {
         id: productId,
       },
     });
+
+    // Удаление картинок товара из хранилища (blob) после успешного удаления из БД
+    const imageUrls = product.images.map((img) => img.url);
+    if (imageUrls.length > 0) {
+      await this.fileService.deleteFiles(imageUrls);
+    }
+
+    return deletedProduct;
   }
 }

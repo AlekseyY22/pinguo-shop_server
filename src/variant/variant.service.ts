@@ -72,6 +72,9 @@ export class VariantService {
         properties: { include: { attribute: true } },
         product: {
           include: {
+            images: {
+              orderBy: { order: 'asc' },
+            },
             reviews: {
               include: {
                 user: true,
@@ -114,15 +117,14 @@ export class VariantService {
         },
         orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.variant.count(),
+      this.prisma.variant.count({ where: { productId } }),
     ]);
 
     return {
       variants,
       meta: {
         totalCount,
-        currrentPage: page || 1,
-        currentPage: page,
+        currentPage: page || 1,
         totalPages: Math.ceil(totalCount / perPage),
         hasMore: page * perPage < totalCount,
       },

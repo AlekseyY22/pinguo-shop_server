@@ -147,7 +147,7 @@ model Product {
    updatedAt            DateTime          @updatedAt        @map("updated_at")
    title                String
    description          String
-   images               String[]
+   images               ProductImage[]
    reviews              Review[]
    subcategory          Subcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
    subcategoryId        String?                             @map("subcategory_id")
@@ -156,6 +156,22 @@ model Product {
 
    @@index([subcategoryId, id])
    @@map("product")
+}
+
+model ProductImage {
+   id                   String      @id   @default(cuid())
+   url                  String
+   order                Int               @default(0)
+   productId            String            @map("product_id")
+   product              Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+   attributeId          String?           @map("attribute_id")
+   attribute            Attribute?        @relation(fields: [attributeId], references: [id], onDelete: SetNull)
+   attributeValue       String?           @map("attribute_value")
+   createdAt            DateTime          @default(now()) @map("created_at")
+   updatedAt            DateTime          @updatedAt @map("updated_at")
+
+   @@index([productId, attributeId, attributeValue])
+   @@map("product_image")
 }
 
 model Variant {
@@ -220,6 +236,7 @@ model Attribute {
    updatedAt            DateTime             @updatedAt        @map("updated_at")
    name                 String      @unique
    variantProperties    VariantProperty[]
+   productImages     ProductImage[]
 
    @@map("attribute")
 }

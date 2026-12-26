@@ -19,6 +19,9 @@ export class UserService {
         favorites: {
           include: {
             subcategory: true,
+            images: {
+              orderBy: { order: 'asc' },
+            },
           },
         },
         orders: true,
@@ -26,7 +29,16 @@ export class UserService {
           include: {
             variant: {
               include: {
-                product: true,
+                properties: {
+                  include: { attribute: true },
+                },
+                product: {
+                  include: {
+                    images: {
+                      orderBy: { order: 'asc' },
+                    },
+                  },
+                },
               },
             },
           },
@@ -51,13 +63,28 @@ export class UserService {
       },
       include: {
         accounts: true,
-        favorites: true,
+        favorites: {
+          include: {
+            images: {
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
         orders: true,
         cartItems: {
           include: {
             variant: {
               include: {
-                product: true,
+                properties: {
+                  include: { attribute: true },
+                },
+                product: {
+                  include: {
+                    images: {
+                      orderBy: { order: 'asc' },
+                    },
+                  },
+                },
               },
             },
           },

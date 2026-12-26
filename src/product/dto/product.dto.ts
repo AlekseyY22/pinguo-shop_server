@@ -1,11 +1,13 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  IsArray,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class ProductDto {
@@ -25,16 +27,33 @@ export class ProductDto {
     each: true,
   })
   @ArrayMinSize(1, { message: 'Должна быть хотя бы одна картинка!' })
-  @IsNotEmpty({
-    message: 'Путь к картине не может быть пустым!',
-    each: true,
-  })
-  images!: string[];
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProductImageDto)
+  images!: ProductImageDto[];
 
   //=======================================================
   @IsString({ message: 'Категория должна быть строкой!' })
   @IsNotEmpty({ message: 'Обязательное поле!' })
   subcategoryId!: string;
+}
+
+export class ProductImageDto {
+  @IsString()
+  @IsNotEmpty({ message: 'URL изображения обязателен' })
+  url!: string;
+
+  @IsOptional()
+  @IsInt()
+  order?: number;
+
+  @IsOptional()
+  @IsString()
+  attributeId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  attributeValue?: string | null;
 }
 
 export class PaginationDto {

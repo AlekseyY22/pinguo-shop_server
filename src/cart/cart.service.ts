@@ -15,7 +15,9 @@ export class CartService {
               select: {
                 id: true,
                 title: true,
-                images: true,
+                images: {
+                  orderBy: { order: 'asc' },
+                },
               },
             },
             properties: {
@@ -47,7 +49,9 @@ export class CartService {
           select: {
             id: true,
             title: true,
-            images: true,
+            images: {
+              orderBy: { order: 'asc' },
+            },
           },
         },
         properties: {

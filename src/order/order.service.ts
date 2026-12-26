@@ -20,7 +20,15 @@ const ORDER_DETAILS_INCLUDE = {
     include: {
       variant: {
         include: {
-          product: { select: { id: true, title: true, images: true } },
+          product: {
+            select: {
+              id: true,
+              title: true,
+              images: {
+                orderBy: { order: 'asc' },
+              },
+            },
+          },
           properties: { include: { attribute: true } },
         },
       },
@@ -97,7 +105,20 @@ export class OrderService {
           },
           items: {
             include: {
-              variant: { include: { product: true } },
+              variant: {
+                include: {
+                  properties: {
+                    include: { attribute: true },
+                  },
+                  product: {
+                    include: {
+                      images: {
+                        orderBy: { order: 'asc' },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -133,7 +154,20 @@ export class OrderService {
         include: {
           items: {
             include: {
-              variant: { include: { product: true } },
+              variant: {
+                include: {
+                  properties: {
+                    include: { attribute: true },
+                  },
+                  product: {
+                    include: {
+                      images: {
+                        orderBy: { order: 'asc' },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
