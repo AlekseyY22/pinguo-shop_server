@@ -10,36 +10,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-export class ProductDto {
-  //=====================================================
-  @IsString({ message: 'Название должно быть строкой!' })
-  @IsNotEmpty({ message: 'Обязательное поле!' })
-  title!: string;
-
-  //======================================================
-  @IsString({ message: 'Описание должно быть строкой!' })
-  @IsNotEmpty({ message: 'Обязательное поле!' })
-  description!: string;
-
-  //======================================================
-  @IsString({
-    message: 'Ссылка на картинку должна быть строкой!',
-    each: true,
-  })
-  @ArrayMinSize(1, { message: 'Должна быть хотя бы одна картинка!' })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ProductImageDto)
-  images!: ProductImageDto[];
-
-  //=======================================================
-  @IsString({ message: 'Категория должна быть строкой!' })
-  @IsNotEmpty({ message: 'Обязательное поле!' })
-  subcategoryId!: string;
-}
-
 export class ProductImageDto {
-  @IsString()
+  @IsString({ message: 'Ссылка на картинку должна быть строкой!' })
   @IsNotEmpty({ message: 'URL изображения обязателен' })
   url!: string;
 
@@ -54,6 +26,30 @@ export class ProductImageDto {
   @IsOptional()
   @IsString()
   attributeValue?: string | null;
+}
+
+export class ProductDto {
+  //=====================================================
+  @IsString({ message: 'Название должно быть строкой!' })
+  @IsNotEmpty({ message: 'Обязательное поле!' })
+  title!: string;
+
+  //======================================================
+  @IsString({ message: 'Описание должно быть строкой!' })
+  @IsNotEmpty({ message: 'Обязательное поле!' })
+  description!: string;
+
+  //======================================================
+  @IsArray({ message: 'Картинки должны быть переданы массивом!' })
+  @ArrayMinSize(1, { message: 'Должна быть хотя бы одна картинка!' })
+  @ValidateNested({ each: true })
+  @Type(() => ProductImageDto)
+  images!: ProductImageDto[];
+
+  //=======================================================
+  @IsString({ message: 'Категория должна быть строкой!' })
+  @IsNotEmpty({ message: 'Обязательное поле!' })
+  subcategoryId!: string;
 }
 
 export class PaginationDto {
