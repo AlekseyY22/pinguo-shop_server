@@ -19,6 +19,7 @@ export class CategoryService {
       this.prisma.category.findMany({
         skip,
         take,
+        orderBy: [{ createdAt: 'asc' }],
       }),
       this.prisma.category.count(),
     ]);
