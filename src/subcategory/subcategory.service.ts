@@ -31,7 +31,7 @@ export class SubcategoryService {
           },
         },
         orderBy: {
-          createdAt: 'desc',
+          createdAt: 'asc',
         },
       }),
       this.prisma.subcategory.count({
